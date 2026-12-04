@@ -2,6 +2,7 @@
 #include "sbg_device.h"
 
 // Standard headers
+#include <cstring>
 #include <iomanip>
 #include <fstream>
 #include <ctime>
@@ -114,6 +115,11 @@ void SbgDevice::onLogReceived(SbgEComClass msg_class, SbgEComMsgId msg, const Sb
     }
 
     std::this_thread::sleep_for(std::chrono::microseconds(time_to_sleep));
+  }
+
+  if (data_stream_diagnostic_)
+  {
+    data_stream_diagnostic_->notifyLogReceived();
   }
 
   //
@@ -335,6 +341,8 @@ SbgErrorCode SbgDevice::readDeviceInfoFromRestApi()
   RCLCPP_INFO(ref_node_.get_logger(), "SBG_DRIVER - firmwareRev = %s", info.value("fmwVersion", std::string()).c_str());
   RCLCPP_INFO(ref_node_.get_logger(), "SBG_DRIVER - bootloaderRev = %s", info.value("btVersion", std::string()).c_str());
 
+  hardware_id_ = info.value("productCode", std::string()) + " " + info.value("serialNumber", std::string());
+
   return SBG_NO_ERROR;
 }
 
@@ -355,6 +363,10 @@ SbgErrorCode SbgDevice::readDeviceInfoFromEComCommand()
 
     RCLCPP_INFO(ref_node_.get_logger(), "SBG_DRIVER - hardwareRev = %s", getVersionAsString(device_info.hardwareRev).c_str());
     RCLCPP_INFO(ref_node_.get_logger(), "SBG_DRIVER - firmwareRev = %s", getVersionAsString(device_info.firmwareRev).c_str());
+
+    const char *p_product_code = reinterpret_cast<const char *>(device_info.productCode);
+
+    hardware_id_ = std::string(p_product_code, strnlen(p_product_code, sizeof(device_info.productCode))) + " " + std::to_string(device_info.serialNumber);
   }
   else
   {
@@ -416,6 +428,44 @@ void SbgDevice::initSubscribers()
 
     air_data_input_sub_ = ref_node_.create_subscription<sensor_msgs::msg::FluidPressure>(config_store_.getAirDataInputConf().topic, 10, air_data_cb);
   }
+}
+
+void SbgDevice::initDiagnostics()
+{
+  if (config_store_.getDataTimeout() <= 0.0)
+  {
+    RCLCPP_INFO(ref_node_.get_logger(), "SBG_DRIVER - [Init] driver.dataTimeout is 0, the data stream diagnostic is disabled.");
+    return;
+  }
+
+  //
+  // The device information gives the hardware ID. When it was not read, as when replaying a
+  // file, the interface the logs come from is used instead.
+  //
+  if (hardware_id_.empty())
+  {
+    if (config_store_.isInterfaceSerial())
+    {
+      hardware_id_ = config_store_.getUartPortName();
+    }
+    else if (config_store_.isInterfaceUdp())
+    {
+      char ip[16];
+
+      sbgNetworkIpToString(config_store_.getIpAddress(), ip, sizeof(ip));
+      hardware_id_ = ip;
+    }
+    else
+    {
+      hardware_id_ = config_store_.getFile();
+    }
+  }
+
+  data_stream_diagnostic_ = std::make_unique<DataStreamDiagnostic>(config_store_.getDataTimeout());
+
+  diagnostic_updater_ = std::make_unique<diagnostic_updater::Updater>(&ref_node_);
+  diagnostic_updater_->setHardwareID(hardware_id_);
+  diagnostic_updater_->add(*data_stream_diagnostic_);
 }
 
 void SbgDevice::configure()
@@ -777,6 +827,7 @@ void SbgDevice::initDeviceForReceivingData()
 {
   initPublishers();
   configure();
+  initDiagnostics();
 
   sbgEComSetReceiveLogCallback(&com_handle_, onLogReceivedCallback, this);
 

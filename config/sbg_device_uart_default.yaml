@@ -10,6 +10,13 @@
       #       it can lead to miss data frame and less accurate time stamping.
       frequency: 400
 
+      # Data timeout (s)
+      # Note: The data stream status published on /diagnostics turns to ERROR when no log
+      #       has been received from the device for longer than this timeout.
+      #       It must be longer than the period of the fastest output of the device.
+      #       Set to 0 to disable the diagnostic.
+      dataTimeout: 2.0
+
     odometry:
       # Enable ROS odometry messages.
       enable: false

@@ -119,6 +119,7 @@ TEST_F(ConfigStoreTest, optionalParametersFallBackToTheirDefaults)
   EXPECT_EQ(config_store.getBaudRate(), 0u);
   EXPECT_TRUE(config_store.getFallbackBaudRates().empty());
   EXPECT_EQ(config_store.getReadingRateFrequency(), 400u);
+  EXPECT_DOUBLE_EQ(config_store.getDataTimeout(), 2.0);
 
   //
   // Without an explicit convention the driver keeps the NED frames.
@@ -224,6 +225,50 @@ TEST_F(ConfigStoreTest, missingCommunicationInterfaceIsRejected)
 {
   const auto node = createNode({
     rclcpp::Parameter("driver.frequency", 200),
+  });
+
+  sbg::ConfigStore config_store;
+
+  EXPECT_ANY_THROW(config_store.loadFromRosNodeHandle(*node));
+}
+
+TEST_F(ConfigStoreTest, dataTimeoutAcceptsWholeAndFractionalSeconds)
+{
+  sbg::ConfigStore config_store;
+
+  config_store.loadFromRosNodeHandle(*createNode({
+    rclcpp::Parameter("uartConf.portName", "/dev/ttyUSB0"),
+    rclcpp::Parameter("driver.dataTimeout", 0.25),
+  }));
+
+  EXPECT_DOUBLE_EQ(config_store.getDataTimeout(), 0.25);
+
+  //
+  // A whole number in a yaml file is loaded as an integer parameter.
+  //
+  config_store.loadFromRosNodeHandle(*createNode({
+    rclcpp::Parameter("uartConf.portName", "/dev/ttyUSB0"),
+    rclcpp::Parameter("driver.dataTimeout", 5),
+  }));
+
+  EXPECT_DOUBLE_EQ(config_store.getDataTimeout(), 5.0);
+
+  //
+  // 0 disables the data stream diagnostic.
+  //
+  config_store.loadFromRosNodeHandle(*createNode({
+    rclcpp::Parameter("uartConf.portName", "/dev/ttyUSB0"),
+    rclcpp::Parameter("driver.dataTimeout", 0),
+  }));
+
+  EXPECT_DOUBLE_EQ(config_store.getDataTimeout(), 0.0);
+}
+
+TEST_F(ConfigStoreTest, negativeDataTimeoutIsRejected)
+{
+  const auto node = createNode({
+    rclcpp::Parameter("uartConf.portName", "/dev/ttyUSB0"),
+    rclcpp::Parameter("driver.dataTimeout", -1.0),
   });
 
   sbg::ConfigStore config_store;

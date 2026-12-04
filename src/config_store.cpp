@@ -34,6 +34,30 @@ velocity_input_frame_(aiding::VelocityFrame::NED)
 void ConfigStore::loadDriverParameters(const rclcpp::Node& ref_node_handle)
 {
   rate_frequency_ = getParameter<uint32_t>(ref_node_handle, "driver.frequency", 400);
+
+  //
+  // The timeout is a floating point number of seconds, but a whole number written in the yaml
+  // file is loaded as an integer parameter, so both types are accepted.
+  //
+  rclcpp::Parameter data_timeout;
+
+  if (!ref_node_handle.get_parameter("driver.dataTimeout", data_timeout))
+  {
+    data_timeout_ = 2.0;
+  }
+  else if (data_timeout.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER)
+  {
+    data_timeout_ = static_cast<double>(data_timeout.as_int());
+  }
+  else
+  {
+    data_timeout_ = data_timeout.as_double();
+  }
+
+  if (data_timeout_ < 0.0)
+  {
+    rclcpp::exceptions::throw_from_rcl_error(RMW_RET_ERROR, "driver.dataTimeout must be positive, or 0 to disable the data stream diagnostic");
+  }
 }
 
 void ConfigStore::loadOdomParameters(const rclcpp::Node& ref_node_handle)
@@ -411,6 +435,11 @@ bool ConfigStore::checkRosStandardMessages() const
 uint32_t ConfigStore::getReadingRateFrequency() const
 {
   return rate_frequency_;
+}
+
+double ConfigStore::getDataTimeout() const
+{
+  return data_timeout_;
 }
 
 const std::string &ConfigStore::getFrameId() const

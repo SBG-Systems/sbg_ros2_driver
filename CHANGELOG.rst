@@ -18,6 +18,8 @@ Forthcoming
 * Remove the magnetometer calibration bandwidth parameter, it has no sbgInsRestApi equivalent
 * Reopen the communication interface after an operation that reboots the device
 * Add a nlohmann_json dependency
+* Report the data stream state on /diagnostics, with an error when no log is received for driver.dataTimeout seconds
+* Add a diagnostic_updater dependency
 
 3.4.0 (2026-07-22)
 ------------------

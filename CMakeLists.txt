@@ -15,6 +15,7 @@ find_package(tf2_msgs REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 find_package(nmea_msgs REQUIRED)
 find_package(builtin_interfaces REQUIRED)
+find_package(diagnostic_updater REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(CURL REQUIRED)
 
@@ -40,6 +41,7 @@ set(USED_LIBRARIES
   ${tf2_msgs_TARGETS}
   ${tf2_geometry_msgs_TARGETS}
   ${nmea_msgs_TARGETS}
+  diagnostic_updater::diagnostic_updater
   nlohmann_json::nlohmann_json
   CURL::libcurl
 )
@@ -124,6 +126,7 @@ set(SBG_COMMON_RESOURCES
   src/message_publisher.cpp
   src/message_wrapper.cpp
   src/config_store.cpp
+  src/data_stream_diagnostic.cpp
   src/rest_api_client.cpp
   src/sbg_device.cpp
   src/sbg_utm.cpp
@@ -224,6 +227,7 @@ ament_export_dependencies(
     tf2_msgs
     tf2_geometry_msgs
     nmea_msgs
+    diagnostic_updater
     nlohmann_json
     rosidl_default_runtime
 )
@@ -269,6 +273,9 @@ if(BUILD_TESTING)
 
   ament_add_gtest(test_config_store test/test_config_store.cpp)
   target_link_libraries(test_config_store sbg_driver_core)
+
+  ament_add_gtest(test_data_stream_diagnostic test/test_data_stream_diagnostic.cpp)
+  target_link_libraries(test_data_stream_diagnostic sbg_driver_core)
 
   ## Check that launch, config, urdf and meshes resources are actually installed
   ament_add_gtest(test_install_resources test/test_install_resources.cpp)

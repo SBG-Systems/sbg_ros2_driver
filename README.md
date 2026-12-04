@@ -289,6 +289,25 @@ The driver can publish NMEA GGA messages from the internal GNSS receiver. It can
   Data from `/sbg/gps_pos` serialized into NMEA GGA format. Requires `/sbg/gps_pos`.  
   Namespace `ntrip_client` and topic_name `nmea` can be customized in .yaml config files.
 
+##### Diagnostics
+The `sbg_device` node reports whether it still receives data from the device on the standard
+diagnostics topic, using [diagnostic_updater](https://github.com/ros/diagnostics/tree/ros2/diagnostic_updater).
+Every SBG log received resets the check, whatever the interface (serial, UDP or log file replay).
+
+* **`/diagnostics`** [diagnostic_msgs/DiagnosticArray](https://docs.ros.org/en/rolling/p/diagnostic_msgs/msg/DiagnosticArray.html)
+
+  `sbg_device: Data stream` status, published every second:
+  * `OK` while logs are received,
+  * `WARN` while waiting for the first log after start up,
+  * `ERROR` once no log has been received for longer than `driver.dataTimeout` seconds (2 s by
+    default), until logs are received again.
+
+  The status also holds the number of logs received, the time since the last one and the
+  timeout. Its hardware ID is the product code and serial number of the device, or the interface
+  name when the device information can't be read.  
+  Set `driver.dataTimeout` to `0` to disable it. The update period can be changed with the
+  `diagnostic_updater.period` parameter.
+
 #### Subscribed Topics
 ##### RTCM topics
 The `sbg_device` node can subscribe to RTCM topics published by third party ROS2 modules.  

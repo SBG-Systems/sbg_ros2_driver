@@ -34,9 +34,11 @@
 
 // Standard headers
 #include <iostream>
+#include <memory>
 #include <string>
 
 // ROS headers
+#include <diagnostic_updater/diagnostic_updater.hpp>
 #include <std_srvs/srv/set_bool.hpp>
 #include <std_srvs/srv/trigger.hpp>
 #include <rtcm_msgs/msg/message.hpp>
@@ -48,6 +50,7 @@
 #include <aiding_input.h>
 #include <config_applier.h>
 #include <config_store.h>
+#include <data_stream_diagnostic.h>
 #include <mag_calibration.h>
 #include <message_publisher.h>
 #include <rest_api_client.h>
@@ -89,6 +92,10 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::FluidPressure>::SharedPtr                  air_data_input_sub_;
 
   uint32_t                                                  log_replay_last_timestamp_;
+
+  std::string                                               hardware_id_;
+  std::unique_ptr<DataStreamDiagnostic>                     data_stream_diagnostic_;
+  std::unique_ptr<diagnostic_updater::Updater>              diagnostic_updater_;
 
   //---------------------------------------------------------------------//
   //- Private  methods                                                  -//
@@ -209,6 +216,11 @@ private:
    * Initialize the subscribers according to the configuration.
    */
   void initSubscribers();
+
+  /*!
+   * Initialize the diagnostics published on /diagnostics, unless they are disabled.
+   */
+  void initDiagnostics();
 
   /*!
    * Configure the connected SBG device.
