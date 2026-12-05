@@ -118,6 +118,7 @@ private:
   TimeReference               time_reference_;
 
   uint32_t                    rate_frequency_;
+  double                      data_timeout_;
   std::string                 frame_id_;
   std::string                 gps_frame_id_;
   bool                        use_enu_;
@@ -468,6 +469,14 @@ public:
    * \return                      Rate frequency parameter (in Hz).
    */
   uint32_t getReadingRateFrequency() const;
+
+  /*!
+   * Get the time without any log received from the device after which the data stream is
+   * reported as lost on the diagnostics.
+   *
+   * \return                      Data timeout (in seconds), 0 if the data stream diagnostic is disabled.
+   */
+  double getDataTimeout() const;
 
   /*!
    * Get the frame ID.

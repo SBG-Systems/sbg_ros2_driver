@@ -26,6 +26,9 @@ import launch_testing.asserts
 
 import pytest
 
+from diagnostic_msgs.msg import DiagnosticArray
+from diagnostic_msgs.msg import DiagnosticStatus
+
 import rclpy
 from rclpy.qos import HistoryPolicy
 from rclpy.qos import QoSProfile
@@ -61,6 +64,12 @@ TOPICS = (
 # status) give every topic the messages above in about two seconds. The timeout is generous
 # to absorb the node start-up and discovery, and bounds the test if nothing is published.
 COLLECT_TIMEOUT_SEC = 60.0
+
+# The data stream diagnostic reports an error once driver.dataTimeout (1 s in the test
+# configuration) has elapsed after the last log of the recording. The diagnostics are published
+# every second, so a few seconds are enough, the timeout only bounds a driver that never does.
+DIAGNOSTICS_TIMEOUT_SEC = 30.0
+DATA_STREAM_STATUS_NAME = 'Data stream'
 
 # Header stamps come from the ROS clock (output.time_reference is "ros"), they are only
 # checked to be inside the wall clock window of the test.
@@ -170,12 +179,33 @@ class TestSbgDeviceReplay(unittest.TestCase):
     def setUpClass(cls):
         rclpy.init()
         cls.node = rclpy.create_node('sbg_replay_test')
+
+        #
+        # The data stream statuses are recorded from the start, so that the reports published
+        # right after the end of the recording are not missed while the topics are collected.
+        #
+        cls.data_stream_statuses = []
+        cls.diagnostics_subscription = cls.node.create_subscription(
+            DiagnosticArray,
+            '/diagnostics',
+            cls.record_data_stream_statuses,
+            QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE,
+                       history=HistoryPolicy.KEEP_LAST),
+        )
+
         cls.wall_clock_start = time.time()
         cls.received = collect_messages(cls.node, TOPICS, COLLECT_TIMEOUT_SEC)
         cls.wall_clock_end = time.time()
 
     @classmethod
+    def record_data_stream_statuses(cls, message):
+        for status in message.status:
+            if status.name.endswith(DATA_STREAM_STATUS_NAME):
+                cls.data_stream_statuses.append(status)
+
+    @classmethod
     def tearDownClass(cls):
+        cls.node.destroy_subscription(cls.diagnostics_subscription)
         cls.node.destroy_node()
         rclpy.shutdown()
 
@@ -388,6 +418,49 @@ class TestSbgDeviceReplay(unittest.TestCase):
             self.assertTrue(message.status_general.temperature)
             self.assertTrue(message.status_general.datalogger)
             self.assertTrue(message.status_general.cpu)
+
+    #
+    # Diagnostics
+    #
+
+    def test_data_stream_diagnostic(self):
+        def first_error():
+            for index, status in enumerate(self.data_stream_statuses):
+                if status.level == DiagnosticStatus.ERROR:
+                    return index
+            return None
+
+        deadline = time.monotonic() + DIAGNOSTICS_TIMEOUT_SEC
+
+        while first_error() is None and time.monotonic() < deadline:
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+
+        statuses = self.data_stream_statuses
+        error_index = first_error()
+
+        self.assertIsNotNone(
+            error_index,
+            'the end of the recording was not reported, got: %s'
+            % [(status.level, status.message) for status in statuses])
+
+        #
+        # The recording was being received before it ended, and the file interface doesn't
+        # loop, so the stream doesn't recover afterwards.
+        #
+        self.assertIn(
+            (DiagnosticStatus.OK, 'Receiving logs from the device'),
+            [(status.level, status.message) for status in statuses[:error_index]],
+            'the data stream was never reported as received')
+        self.assertTrue(all(status.level == DiagnosticStatus.ERROR
+                            for status in statuses[error_index:]))
+
+        error = statuses[error_index]
+        values = dict((value.key, value.value) for value in error.values)
+
+        self.assertIn('No log received from the device for', error.message)
+        self.assertTrue(error.hardware_id.endswith(RECORDING), error.hardware_id)
+        self.assertGreater(int(values['Logs received']), 1000)
+        self.assertEqual(values['Timeout (s)'], '1.000')
 
 
 @launch_testing.post_shutdown_test()

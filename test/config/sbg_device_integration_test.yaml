@@ -10,6 +10,8 @@
     driver:
       # Node frequency (Hz)
       frequency: 400
+      # Short data timeout, so the end of the recording is reported quickly on /diagnostics.
+      dataTimeout: 1.0
 
     odometry:
       # Odometry needs a valid navigation solution, which the recording doesn't provide.

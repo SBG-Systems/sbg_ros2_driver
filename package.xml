@@ -26,6 +26,7 @@
   <depend>tf2_msgs</depend>
   <depend>tf2_geometry_msgs</depend>
   <depend>nmea_msgs</depend>
+  <depend>diagnostic_updater</depend>
   <depend>nlohmann-json-dev</depend>
   <depend>libcurl-dev</depend>
 
@@ -38,6 +39,7 @@
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_index_python</test_depend>
+  <test_depend>diagnostic_msgs</test_depend>
   <test_depend>launch_ros</test_depend>
   <test_depend>launch_testing</test_depend>
   <test_depend>launch_testing_ament_cmake</test_depend>
